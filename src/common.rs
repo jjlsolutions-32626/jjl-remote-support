@@ -1761,6 +1761,18 @@ pub fn load_custom_client() {
         use hbb_common::config;
         let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
         builtin.insert("hide-server-settings".to_owned(), "Y".to_owned());
+        builtin.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
+    }
+    // Bake in the JJL default unattended password. Read by
+    // Config::get_permanent_password() via HARD_SETTINGS when the on-disk
+    // config has no password set (i.e. every fresh install). The password
+    // value comes from the JJL_PASSWORD env var at compile time — the
+    // string lives in the binary, never in source control. CI builds set
+    // it from the JJL_PASSWORD GitHub Actions secret.
+    {
+        use hbb_common::config;
+        let mut hard = config::HARD_SETTINGS.write().unwrap();
+        hard.insert("password".to_owned(), env!("JJL_PASSWORD").to_owned());
     }
 
     #[cfg(debug_assertions)]
