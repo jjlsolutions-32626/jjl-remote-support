@@ -110,13 +110,38 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       # https://github.com/flutter/flutter/issues/155685
+      # flutter-action v2.12.0 reports success even when its download fails.
+      - name: Check flutter was really installed
+        run: |
+          $root = $env:FLUTTER_ROOT
+          if (!(Test-Path "$root/bin/flutter.bat")) {
+            Write-Output "::warning::Flutter is missing from $root, downloading it again"
+            $zip = "$env:RUNNER_TEMP/flutter_again.zip"
+            curl.exe -fsSL --retry 5 --retry-all-errors -o $zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_${{ env.FLUTTER_VERSION }}-stable.zip"
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::Flutter download failed, curl exit code $LASTEXITCODE"; exit 1 }
+            7z x $zip "-o$env:RUNNER_TEMP/flutter_again" -y | Select-Object -Last 5
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::Flutter unzip failed, 7z exit code $LASTEXITCODE"; exit 1 }
+            if (Test-Path $root) { Remove-Item -Recurse -Force $root }
+            New-Item -ItemType Directory -Force (Split-Path $root) | Out-Null
+            Move-Item "$env:RUNNER_TEMP/flutter_again/flutter" $root
+            Remove-Item $zip
+          }
+
       - name: Replace engine with rustdesk custom flutter engine
         run: |
-          flutter doctor -v
-          flutter precache --windows
-          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
-          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          try {
+            flutter doctor -v
+            $out = flutter precache --windows 2>&1 | Out-String
+            Write-Output $out
+            if ($LASTEXITCODE -ne 0) { throw "flutter precache exit code ${LASTEXITCODE}: $out" }
+            Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+            Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
+            mv -Force windows-x64-release/* "$env:FLUTTER_ROOT/bin/cache/artifacts/engine/windows-x64-release/"
+          } catch {
+            $msg = "$_ (FLUTTER_ROOT=$env:FLUTTER_ROOT)" -replace "`r", "" -replace "`n", "%0A"
+            Write-Output "::error::$msg"
+            exit 1
+          }
 
       - name: Patch flutter
         shell: bash

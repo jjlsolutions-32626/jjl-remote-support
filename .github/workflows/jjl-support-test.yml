@@ -9,10 +9,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: jjl-support-test
-  cancel-in-progress: true
-
 jobs:
   build:
     uses: ./.github/workflows/flutter-build.yml
