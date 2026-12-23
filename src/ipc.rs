@@ -633,7 +633,12 @@ async fn handle(data: Data, stream: &mut Connection) {
                 } else if name == "temporary-password" {
                     value = Some(password::temporary_password());
                 } else if name == "permanent-password" {
-                    value = Some(Config::get_permanent_password());
+                    // Any program on the PC can ask this, so a managed PC never answers with one.
+                    value = Some(if crate::jjl::is_managed() {
+                        "".to_owned()
+                    } else {
+                        Config::get_permanent_password()
+                    });
                 } else if name == "salt" {
                     value = Some(Config::get_salt());
                 } else if name == "rendezvous_server" {

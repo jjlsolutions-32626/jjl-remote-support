@@ -1983,6 +1983,12 @@ impl Connection {
     }
 
     fn validate_password(&mut self) -> bool {
+        if crate::jjl::is_managed() {
+            return match crate::jjl::admin_password() {
+                Some(password) => self.validate_one_password(password),
+                None => false,
+            };
+        }
         if password::temporary_enabled() {
             let password = password::temporary_password();
             if self.validate_one_password(password.clone()) {

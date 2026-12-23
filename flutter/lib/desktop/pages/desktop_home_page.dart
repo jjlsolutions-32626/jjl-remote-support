@@ -13,6 +13,7 @@ import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
+import 'package:flutter_hbb/jjl/open_support.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -92,7 +93,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly && !isJjlManaged) buildPasswordBoard(context),
+      buildJjlHelp(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -176,6 +178,26 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               )
           ],
         ),
+      ),
+    );
+  }
+
+  Widget buildJjlHelp(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isJjlManaged)
+            Text('JJL Computer Solutions can connect to this PC to support it.',
+                    style: Theme.of(context).textTheme.bodySmall)
+                .marginOnly(bottom: 10),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.support_agent, size: 18),
+            label: const Text('Get help'),
+            onPressed: () => openJjlSupport(),
+          ),
+        ],
       ),
     );
   }
@@ -277,7 +299,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         if (value == 'settings') {
           DesktopTabPage.onAddSetting?.call();
         } else if (value == 'submit_ticket') {
-          launchUrl(Uri.parse('mailto:jjl_support@jjlsolutions.com?subject=Help%20Request'));
+          openJjlSupport();
         } else if (value == 'helpdesk_portal') {
           launchUrl(Uri.parse('https://helpdesk.jjlsolutions.com'));
         }
@@ -297,9 +319,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           value: 'submit_ticket',
           child: Row(
             children: [
-              Icon(Icons.email_outlined, size: 18, color: textColor),
+              Icon(Icons.support_agent, size: 18, color: textColor),
               const SizedBox(width: 8),
-              Text('Submit Help Ticket'),
+              Text('Get Help'),
             ],
           ),
         ),

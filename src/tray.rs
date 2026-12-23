@@ -54,10 +54,11 @@ fn make_tray() -> hbb_common::ResultType<()> {
     let mut event_loop = EventLoopBuilder::new().build();
 
     let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
-    let ticket_i = MenuItem::new("Submit Help Ticket".to_owned(), true, None);
-    let portal_i = MenuItem::new("Helpdesk Portal".to_owned(), true, None);
-    let troubleshoot_i = MenuItem::new("Troubleshoot This PC".to_owned(), true, None);
-    let quit_i = MenuItem::new(translate("Stop service".to_owned()), true, None);
+    let help_i = MenuItem::new("Get Help".to_owned(), true, None);
+    // JJL looks after managed PCs, so closing there leaves the service running.
+    let managed = crate::jjl::is_managed();
+    let quit_text = if managed { "Close" } else { "Stop service" };
+    let quit_i = MenuItem::new(translate(quit_text.to_owned()), true, None);
     let tooltip = |count: usize| {
         if count == 0 {
             format!(
@@ -131,9 +132,7 @@ fn make_tray() -> hbb_common::ResultType<()> {
             // to prevent issues like https://github.com/tauri-apps/tray-icon/issues/90
             let tray_menu = Menu::new();
             tray_menu.append(&open_i).ok();
-            tray_menu.append(&portal_i).ok();
-            tray_menu.append(&ticket_i).ok();
-            tray_menu.append(&troubleshoot_i).ok();
+            tray_menu.append(&help_i).ok();
             tray_menu.append(&quit_i).ok();
             let tray = TrayIconBuilder::new()
                 .with_menu(Box::new(tray_menu))
@@ -161,7 +160,10 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
 
         if let Ok(event) = menu_channel.try_recv() {
-            if event.id == quit_i.id() {
+            if event.id == quit_i.id() && managed {
+                *control_flow = ControlFlow::Exit;
+                return;
+            } else if event.id == quit_i.id() {
                 /* failed in windows, seems no permission to check system process
                 if !crate::check_process("--server", false) {
                     *control_flow = ControlFlow::Exit;
@@ -173,44 +175,8 @@ fn make_tray() -> hbb_common::ResultType<()> {
                 }
             } else if event.id == open_i.id() {
                 open_func();
-            } else if event.id == ticket_i.id() {
-                #[cfg(windows)]
-                std::process::Command::new("cmd")
-                    .args(&["/c", "start", "", "mailto:jjl_support@jjlsolutions.com?subject=Help%20Request"])
-                    .spawn()
-                    .ok();
-                #[cfg(not(windows))]
-                std::process::Command::new("xdg-open")
-                    .arg("mailto:jjl_support@jjlsolutions.com?subject=Help%20Request")
-                    .spawn()
-                    .ok();
-            } else if event.id == portal_i.id() {
-                #[cfg(windows)]
-                std::process::Command::new("cmd")
-                    .args(&["/c", "start", "", "https://helpdesk.jjlsolutions.com"])
-                    .spawn()
-                    .ok();
-                #[cfg(not(windows))]
-                std::process::Command::new("xdg-open")
-                    .arg("https://helpdesk.jjlsolutions.com")
-                    .spawn()
-                    .ok();
-            } else if event.id == troubleshoot_i.id() {
-                #[cfg(windows)]
-                {
-                    let exe_path = r"C:\Program Files\JJL Troubleshooter\JJL Troubleshooter.exe";
-                    if std::path::Path::new(exe_path).exists() {
-                        std::process::Command::new(exe_path).spawn().ok();
-                    } else {
-                        // Troubleshooter not installed yet — open install URL in default browser
-                        std::process::Command::new("cmd")
-                            .args(&["/c", "start", "", "https://downloads.jjlsolutions.com/JJL-Troubleshooter-Installer.exe"])
-                            .spawn()
-                            .ok();
-                    }
-                }
-                #[cfg(not(windows))]
-                log::info!("Troubleshooter menu clicked — Windows-only");
+            } else if event.id == help_i.id() {
+                crate::run_me(vec![crate::jjl::SUPPORT_LINK]).ok();
             }
         }
 

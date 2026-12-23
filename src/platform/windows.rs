@@ -1723,7 +1723,13 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> String {
 }
 
 pub fn uninstall_me(kill_self: bool) -> ResultType<()> {
-    run_cmds(get_uninstall(kill_self, true), true, "uninstall")
+    // Only a real uninstall comes through here, not an upgrade, so the managed
+    // install's password must not be left behind.
+    let cmds = format!(
+        "reg delete \"HKLM\\SOFTWARE\\JJL\\RemoteSupport\" /f /reg:64\n{}",
+        get_uninstall(kill_self, true)
+    );
+    run_cmds(cmds, true, "uninstall")
 }
 
 fn write_cmds(cmds: String, ext: &str, tip: &str) -> ResultType<std::path::PathBuf> {

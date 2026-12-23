@@ -420,6 +420,9 @@ pub fn set_options(m: HashMap<String, String>) {
 
 #[inline]
 pub fn set_option(key: String, value: String) {
+    if &key == "stop-service" && crate::jjl::is_managed() {
+        return;
+    }
     if &key == "stop-service" {
         #[cfg(target_os = "macos")]
         {
